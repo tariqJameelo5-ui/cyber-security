@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>XSS Practice Website</title>
+<style>
+body{font-family:Arial,sans-serif;background:#eef2f7;margin:0;color:#1f2937}
+header{background:#14365c;color:#fff;padding:14px;text-align:center}
+header h1{margin:0;font-size:22px}
+main{max-width:720px;margin:14px auto}
+.card{background:#fff;border-radius:8px;padding:14px 18px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+h2{font-size:17px;margin:0 0 8px;color:#14365c}
+input[type=text]{width:72%;padding:8px;border:1px solid #bbb;border-radius:4px}
+button{padding:8px 14px;border:0;border-radius:4px;background:#1d5fa7;color:#fff;cursor:pointer}
+#mode{font-weight:bold;color:#b91c1c}
+.comment{border-top:1px solid #ddd;padding:8px 0}
+</style>
+</head>
+<body>
+<header><h1>Student Feedback Portal</h1><small>Practice website for XSS testing (educational use only)</small></header>
+<main>
+  <div class="card">
+    <label><input type="checkbox" id="secure"> Enable Secure Mode</label>
+    &nbsp; Status: <span id="mode">VULNERABLE</span>
+    <div><small>Demo session token: <code id="token"></code></small></div>
+  </div>
+  <div class="card">
+    <h2>1. Search (Reflected XSS)</h2>
+    <form id="searchForm"><input type="text" id="q" placeholder="Search a course..."> <button>Search</button></form>
+    <p id="result"></p>
+  </div>
+  <div class="card">
+    <h2>2. Feedback (Stored XSS)</h2>
+    <form id="commentForm"><input type="text" id="c" placeholder="Write your feedback..."> <button>Post</button>
+    <button type="button" id="clear">Clear</button></form>
+    <div id="comments"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+
+// Fake token: represents the sensitive data an attacker wants
+localStorage.setItem('session_token', 'DEMO-SESSION-2678');
+$('token').textContent = localStorage.getItem('session_token');
+
+let secure = localStorage.getItem('secure') === '1';
+$('secure').checked = secure;
+
+function render(element, prefix, userInput) {
+  element.textContent = prefix;
+  const span = document.createElement('span');
+  if (secure) span.textContent = userInput;   // SAFE: input is shown as plain text
+  else span.innerHTML = userInput;            // VULNERABLE: input is run as HTML
+  element.appendChild(span);
+}
+
+function getComments() {
+  return JSON.parse(localStorage.getItem('comments') || '[]');
+}
+
+function showComments() {
+  $('comments').textContent = '';
+  getComments().forEach(text => {
+    const div = document.createElement('div');
+    div.className = 'comment';
+    $('comments').appendChild(div);
+    render(div, 'User: ', text);
+  });
+}
+
+function showMode() {
+  $('mode').textContent = secure ? 'SECURE' : 'VULNERABLE';
+  $('mode').style.color = secure ? '#15803d' : '#b91c1c';
+}
+
+function showSearch() {
+  const q = params.get('q');
+  if (q !== null) {
+    $('q').value = q;
+    render($('result'), 'You searched for: ', q);
+  }
+}
+
+$('searchForm').onsubmit = e => {
+  e.preventDefault();
+  params.set('q', $('q').value);
+  location.search = params.toString();
+};
+
+$('commentForm').onsubmit = e => {
+  e.preventDefault();
+  const list = getComments();
+  list.push($('c').value);
+  localStorage.setItem('comments', JSON.stringify(list));
+  $('c').value = '';
+  showComments();
+};
+
+$('clear').onclick = () => { localStorage.removeItem('comments'); showComments(); };
+
+$('secure').onchange = () => {
+  localStorage.setItem('secure', $('secure').checked ? '1' : '0');
+  location.reload();
+};
+
+showMode();
+showSearch();
+showComments();
+</script>
+</body>
+</html>
